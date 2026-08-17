@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Arc Testnet Dashboard</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:1000px;margin:40px auto;padding:0 20px;background:#f6f7f9;color:#16181d}
+    h1{margin-bottom:6px}.muted{color:#626873}
+    .toolbar,.grid{display:grid;gap:12px}.toolbar{grid-template-columns:1fr auto;margin:24px 0}
+    input,button{padding:12px;border:1px solid #cbd0d8;border-radius:8px;font-size:15px}
+    button{cursor:pointer}.grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+    .card{background:white;border:1px solid #dde1e7;border-radius:12px;padding:18px}.value{font-size:25px;font-weight:700;margin-top:8px}
+    pre{white-space:pre-wrap;background:#15171b;color:#e8ebef;padding:16px;border-radius:10px;min-height:100px;overflow:auto}
+    .ok{font-weight:700}.bad{font-weight:700}
+  </style>
+</head>
+<body>
+  <h1>Arc Testnet Dashboard</h1>
+  <div class="muted">Independent RPC research & QA utility</div>
+
+  <div class="toolbar">
+    <input id="rpc" value="https://rpc.testnet.arc.network" aria-label="RPC endpoint">
+    <button id="check">Check network</button>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="muted">Chain ID</div><div id="chain" class="value">—</div></div>
+    <div class="card"><div class="muted">Latest block</div><div id="block" class="value">—</div></div>
+    <div class="card"><div class="muted">Gas price (wei)</div><div id="gas" class="value">—</div></div>
+    <div class="card"><div class="muted">RPC latency</div><div id="latency" class="value">—</div></div>
+    <div class="card"><div class="muted">Arc RPC</div><div id="arc" class="value">—</div></div>
+  </div>
+
+  <h2>Raw RPC response</h2>
+  <pre id="raw">Press “Check network”.</pre>
+
+<script>
+const expectedChainId = 5042002;
+
+async function rpc(url, method, params=[]) {
+  const started = performance.now();
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({jsonrpc:"2.0", id:1, method, params})
+  });
+  const ms = Math.round(performance.now() - started);
+  const body = await res.json();
+  if (body.error) throw new Error(method + ": " + JSON.stringify(body.error));
+  return {result: body.result, ms, raw: body};
+}
+
+async function check() {
+  const url = document.getElementById("rpc").value.trim();
+  const raw = [];
+  try {
+    const chain = await rpc(url, "eth_chainId");
+    const block = await rpc(url, "eth_blockNumber");
+    const gas = await rpc(url, "eth_gasPrice");
+
+    const chainId = parseInt(chain.result, 16);
+    const blockNumber = parseInt(block.result, 16);
+    const gasPrice = parseInt(gas.result, 16);
+
+    document.getElementById("chain").textContent =
+      chainId + (chainId === expectedChainId ? " ✓" : " (unexpected)");
+    document.getElementById("block").textContent = blockNumber.toLocaleString();
+    document.getElementById("gas").textContent = gasPrice.toLocaleString();
+    document.getElementById("latency").textContent = Math.max(chain.ms, block.ms, gas.ms) + " ms";
+
+    let arcStatus = "not checked";
+    try {
+      const v = await rpc(url, "arc_getVersion", []);
+      arcStatus = "available";
+      raw.push({method:"arc_getVersion", response:v.raw});
+    } catch (e) {
+      arcStatus = "not exposed";
+    }
+    document.getElementById("arc").textContent = arcStatus;
+
+    raw.unshift(
+      {method:"eth_chainId", response:chain.raw},
+      {method:"eth_blockNumber", response:block.raw},
+      {method:"eth_gasPrice", response:gas.raw}
+    );
+    document.getElementById("raw").textContent = JSON.stringify(raw, null, 2);
+  } catch (e) {
+    document.getElementById("chain").textContent = "ERROR";
+    document.getElementById("raw").textContent = String(e);
+  }
+}
+document.getElementById("check").addEventListener("click", check);
+</script>
+</body>
+</html>
