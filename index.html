@@ -4,93 +4,149 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Arc Testnet Dashboard</title>
+  <meta name="description" content="Browser-side JSON-RPC monitor and debugging utility for Arc Testnet.">
   <style>
-    body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:1000px;margin:40px auto;padding:0 20px;background:#f6f7f9;color:#16181d}
-    h1{margin-bottom:6px}.muted{color:#626873}
-    .toolbar,.grid{display:grid;gap:12px}.toolbar{grid-template-columns:1fr auto;margin:24px 0}
-    input,button{padding:12px;border:1px solid #cbd0d8;border-radius:8px;font-size:15px}
-    button{cursor:pointer}.grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
-    .card{background:white;border:1px solid #dde1e7;border-radius:12px;padding:18px}.value{font-size:25px;font-weight:700;margin-top:8px}
-    pre{white-space:pre-wrap;background:#15171b;color:#e8ebef;padding:16px;border-radius:10px;min-height:100px;overflow:auto}
-    .ok{font-weight:700}.bad{font-weight:700}
+    *{box-sizing:border-box}
+    body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;max-width:1040px;margin:40px auto;padding:0 20px 64px;background:#f6f7f9;color:#16181d;line-height:1.5}
+    h1{margin:0 0 4px;font-size:27px;letter-spacing:-.01em}
+    h2{font-size:17px;margin:34px 0 4px}
+    h3{font-size:14px;margin:18px 0 0;color:#3b4250}
+    p{margin:6px 0}
+    .muted{color:#626873}
+    .small{font-size:13px}
+    .err{color:#b42318;font-weight:600}
+    .warnTxt{color:#8a5a00}
+    .ok{font-weight:700}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;word-break:break-all}
+    .panel{background:#fff;border:1px solid #dde1e7;border-radius:12px;padding:14px 16px;margin-top:18px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    .toolbar select{flex:0 0 auto}
+    .toolbar input{flex:1 1 280px;min-width:0}
+    .toolbar button{flex:0 0 auto}
+    input,select,button,textarea{font:inherit;color:inherit}
+    input,select,button{padding:10px 12px;border:1px solid #cbd0d8;border-radius:8px;font-size:15px;background:#fff}
+    input:focus,select:focus,textarea:focus{outline:2px solid #9db8ff;outline-offset:1px}
+    button{cursor:pointer}
+    button.primary{background:#16181d;color:#fff;border-color:#16181d}
+    button.primary:hover{background:#2a2e37}
+    button.ghost:hover{background:#f2f4f7}
+    button:disabled{opacity:.55;cursor:progress}
+    .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));margin-top:18px}
+    .card{background:#fff;border:1px solid #dde1e7;border-radius:12px;padding:14px 16px}
+    .card .label{font-size:13px;color:#626873}
+    .card .value{font-size:22px;font-weight:700;margin-top:6px;word-break:break-word}
+    .card .value.ok{color:#1a7f45}
+    .card .value.bad{color:#b42318}
+    table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #dde1e7;border-radius:12px;overflow:hidden;font-size:14px;margin-top:10px}
+    th,td{text-align:left;padding:9px 12px;border-bottom:1px solid #eef0f4;vertical-align:top}
+    th{font-weight:600;font-size:12.5px;color:#626873;background:#fafbfc;text-transform:uppercase;letter-spacing:.03em}
+    tr:last-child td{border-bottom:0}
+    .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
+    .pill.ok{background:#e6f6ec;color:#1a7f45}
+    .pill.bad{background:#fdeceb;color:#b42318}
+    dl.kv{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:6px 14px;margin:10px 0 0;font-size:14px}
+    dl.kv dt{color:#626873}
+    dl.kv dd{margin:0;word-break:break-all}
+    pre{white-space:pre-wrap;word-break:break-word;background:#15171b;color:#e8ebef;padding:14px;border-radius:10px;min-height:80px;max-height:420px;overflow:auto;font-size:12.5px;margin:10px 0 0}
+    .field{margin-top:10px}
+    .field label{display:block;font-size:12.5px;color:#626873;margin-bottom:4px}
+    .rows{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:4px}
+    footer{margin-top:40px;font-size:13px;color:#626873;border-top:1px solid #e3e6ec;padding-top:14px}
+    a{color:#1f4fd8}
+    @media(max-width:620px){dl.kv{grid-template-columns:1fr;gap:2px} dl.kv dt{margin-top:8px}}
   </style>
 </head>
 <body>
-  <h1>Arc Testnet Dashboard</h1>
-  <div class="muted">Independent RPC research & QA utility</div>
+  <header>
+    <h1>Arc Testnet Dashboard</h1>
+    <p class="muted">JSON-RPC monitoring and debugging utility for Arc Testnet. Read-only: it never signs, sends, or stores anything.</p>
+  </header>
 
-  <div class="toolbar">
-    <input id="rpc" value="https://rpc.testnet.arc.network" aria-label="RPC endpoint">
-    <button id="check">Check network</button>
-  </div>
+  <section class="panel" aria-label="Endpoint">
+    <div class="toolbar">
+      <select id="rpcPreset" aria-label="Endpoint preset">
+        <option value="https://rpc.testnet.arc.io">Primary (docs)</option>
+        <option value="https://rpc.drpc.testnet.arc.io">dRPC</option>
+        <option value="https://rpc.quicknode.testnet.arc.io">QuickNode</option>
+      </select>
+      <input id="rpc" value="https://rpc.testnet.arc.io" aria-label="RPC endpoint" spellcheck="false" autocomplete="off">
+      <button id="check" class="primary">Check network</button>
+    </div>
+    <p id="status" class="muted small" role="status">Press “Check network” to query the endpoint.</p>
+  </section>
 
   <div class="grid">
-    <div class="card"><div class="muted">Chain ID</div><div id="chain" class="value">—</div></div>
-    <div class="card"><div class="muted">Latest block</div><div id="block" class="value">—</div></div>
-    <div class="card"><div class="muted">Gas price (wei)</div><div id="gas" class="value">—</div></div>
-    <div class="card"><div class="muted">RPC latency</div><div id="latency" class="value">—</div></div>
-    <div class="card"><div class="muted">Arc RPC</div><div id="arc" class="value">—</div></div>
+    <div class="card"><div class="label">Chain ID</div><div id="chain" class="value">—</div></div>
+    <div class="card"><div class="label">Latest block</div><div id="block" class="value">—</div></div>
+    <div class="card"><div class="label">Gas price</div><div id="gas" class="value">—</div></div>
+    <div class="card"><div class="label">Base fee</div><div id="base" class="value">—</div></div>
+    <div class="card"><div class="label">Max RPC latency</div><div id="latency" class="value">—</div></div>
+    <div class="card"><div class="label">arc_getVersion</div><div id="arc" class="value">—</div></div>
   </div>
 
-  <h2>Raw RPC response</h2>
-  <pre id="raw">Press “Check network”.</pre>
+  <h2>RPC health check</h2>
+  <p class="muted small">One request per method, measured in order. Latency is the round trip from this browser.</p>
+  <table>
+    <thead><tr><th>Method</th><th>Status</th><th>Result</th><th>Latency</th></tr></thead>
+    <tbody id="healthBody"><tr><td colspan="4" class="muted">Not checked yet.</td></tr></tbody>
+  </table>
 
-<script>
-const expectedChainId = 5042002;
+  <h2>Recent blocks</h2>
+  <p class="muted small">Latest block and the five before it, read with <span class="mono">eth_getBlockByNumber</span>.</p>
+  <table>
+    <thead><tr><th>Block</th><th>Age</th><th>Local time</th><th>Txs</th><th>Gas used</th></tr></thead>
+    <tbody id="blocksBody"><tr><td colspan="5" class="muted">Not checked yet.</td></tr></tbody>
+  </table>
 
-async function rpc(url, method, params=[]) {
-  const started = performance.now();
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {"Content-Type":"application/json"},
-    body: JSON.stringify({jsonrpc:"2.0", id:1, method, params})
-  });
-  const ms = Math.round(performance.now() - started);
-  const body = await res.json();
-  if (body.error) throw new Error(method + ": " + JSON.stringify(body.error));
-  return {result: body.result, ms, raw: body};
-}
+  <h2>Address inspector</h2>
+  <p class="muted small">Balance, nonce and code for any address: <span class="mono">eth_getBalance</span>, <span class="mono">eth_getTransactionCount</span>, <span class="mono">eth_getCode</span>.</p>
+  <div class="toolbar" style="margin-top:10px">
+    <input id="addr" placeholder="0x… (20-byte address)" aria-label="Address" spellcheck="false" autocomplete="off">
+    <button id="addrBtn" class="ghost">Inspect address</button>
+  </div>
+  <div id="addrResult"></div>
 
-async function check() {
-  const url = document.getElementById("rpc").value.trim();
-  const raw = [];
-  try {
-    const chain = await rpc(url, "eth_chainId");
-    const block = await rpc(url, "eth_blockNumber");
-    const gas = await rpc(url, "eth_gasPrice");
+  <h2>Transaction inspector</h2>
+  <p class="muted small">Transaction and receipt for a hash: <span class="mono">eth_getTransactionByHash</span> and <span class="mono">eth_getTransactionReceipt</span>.</p>
+  <div class="toolbar" style="margin-top:10px">
+    <input id="tx" placeholder="0x… (32-byte tx hash)" aria-label="Transaction hash" spellcheck="false" autocomplete="off">
+    <button id="txBtn" class="ghost">Inspect transaction</button>
+  </div>
+  <div id="txResult"></div>
 
-    const chainId = parseInt(chain.result, 16);
-    const blockNumber = parseInt(block.result, 16);
-    const gasPrice = parseInt(gas.result, 16);
+  <h2>Gas and fee estimator</h2>
+  <p class="muted small">Arc charges gas in USDC, and the native balance uses 18 decimals. Fees below are computed as <span class="mono">gas × gasPrice</span> in that unit.</p>
+  <div class="panel" style="margin-top:12px">
+    <div id="feeSummary"><p class="muted small">Gas price not loaded yet. Press “Check network”.</p></div>
+  </div>
+  <h3>Estimate a specific call</h3>
+  <p class="muted small">Calls <span class="mono">eth_estimateGas</span>. Leave <em>to</em> empty and fill <em>data</em> to estimate a deployment.</p>
+  <div class="rows">
+    <div class="field"><label for="estFrom">from (optional)</label><input id="estFrom" placeholder="0x…" spellcheck="false" autocomplete="off" style="width:100%"></div>
+    <div class="field"><label for="estTo">to</label><input id="estTo" placeholder="0x…" spellcheck="false" autocomplete="off" style="width:100%"></div>
+    <div class="field"><label for="estValue">value in USDC (optional)</label><input id="estValue" placeholder="0.25" spellcheck="false" autocomplete="off" style="width:100%"></div>
+  </div>
+  <div class="field"><label for="estData">data (hex, optional)</label><input id="estData" placeholder="0xa9059cbb…" spellcheck="false" autocomplete="off" style="width:100%"></div>
+  <div class="toolbar" style="margin-top:10px">
+    <button id="estBtn" class="ghost">Estimate gas</button>
+  </div>
+  <div id="estResult"></div>
 
-    document.getElementById("chain").textContent =
-      chainId + (chainId === expectedChainId ? " ✓" : " (unexpected)");
-    document.getElementById("block").textContent = blockNumber.toLocaleString();
-    document.getElementById("gas").textContent = gasPrice.toLocaleString();
-    document.getElementById("latency").textContent = Math.max(chain.ms, block.ms, gas.ms) + " ms";
+  <h2>Raw JSON-RPC</h2>
+  <p class="muted small">Every request this page makes is logged below. You can also send one by hand.</p>
+  <div class="toolbar" style="margin-top:10px">
+    <input id="manMethod" value="eth_blockNumber" aria-label="Method" spellcheck="false" autocomplete="off">
+    <input id="manParams" value="[]" aria-label="Params (JSON array)" spellcheck="false" autocomplete="off">
+    <button id="manSend" class="ghost">Send</button>
+  </div>
+  <p id="manError" class="small err"></p>
+  <pre id="raw">No requests yet.</pre>
 
-    let arcStatus = "not checked";
-    try {
-      const v = await rpc(url, "arc_getVersion", []);
-      arcStatus = "available";
-      raw.push({method:"arc_getVersion", response:v.raw});
-    } catch (e) {
-      arcStatus = "not exposed";
-    }
-    document.getElementById("arc").textContent = arcStatus;
+  <footer>
+    <p>Independent research and QA tool. Not an official Circle or Arc product.</p>
+    <p>Docs: <a href="https://docs.arc.io/arc/references/rpc-endpoints" target="_blank" rel="noopener noreferrer">docs.arc.io RPC endpoints</a> · Explorer: <a href="https://explorer.testnet.arc.io" target="_blank" rel="noopener noreferrer">explorer.testnet.arc.io</a> · Gas tracker: <a href="https://explorer.testnet.arc.io/gas-tracker" target="_blank" rel="noopener noreferrer">explorer.testnet.arc.io/gas-tracker</a> · Faucet: <a href="https://faucet.circle.com" target="_blank" rel="noopener noreferrer">faucet.circle.com</a></p>
+  </footer>
 
-    raw.unshift(
-      {method:"eth_chainId", response:chain.raw},
-      {method:"eth_blockNumber", response:block.raw},
-      {method:"eth_gasPrice", response:gas.raw}
-    );
-    document.getElementById("raw").textContent = JSON.stringify(raw, null, 2);
-  } catch (e) {
-    document.getElementById("chain").textContent = "ERROR";
-    document.getElementById("raw").textContent = String(e);
-  }
-}
-document.getElementById("check").addEventListener("click", check);
-</script>
+  <script src="app.js"></script>
 </body>
 </html>
